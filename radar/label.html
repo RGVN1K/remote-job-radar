@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>İlan etiketleme</title>
 <style>
 :root{--bg:#f6f7f8;--card:#fff;--ink:#1b2329;--soft:#5a6872;--line:#d8dee2;--key:#0f6b5c;--mark:#ffe9a8}
@@ -13,13 +13,14 @@ aside{position:sticky;top:20px;align-self:start;background:var(--card);border:1p
 h2{font-size:16px;margin:0 0 4px}.help{font-size:13px;color:var(--soft);margin:0 0 12px}
 button{display:flex;gap:10px;width:100%;margin:6px 0;padding:10px 12px;text-align:left;font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;cursor:pointer}
 button:hover,button:focus-visible{border-color:var(--key);outline:none}button b{color:var(--key);min-width:1ch}
-#back{border:0;color:var(--soft);font-size:14px;padding:6px 0}
+#back,#lang{border:0;color:var(--soft);font-size:14px;padding:6px 0}
 progress{width:100%;height:6px;accent-color:var(--key)}#given{font-size:13px;color:var(--soft);min-height:1.5em}
 @media(max-width:820px){main{grid-template-columns:1fr}aside{top:auto;bottom:0;order:2}}
 </style></head><body><main>
 <article><h1 id="title">Yükleniyor…</h1><div class="where" id="where"></div><div class="soft" id="meta"></div><div id="text"></div></article>
-<aside><progress id="bar" value="0" max="1"></progress><div class="soft" id="count"></div>
-<div id="ask"></div><div id="given"></div><button id="back"><b>←</b>Geri (Backspace)</button></aside>
+<aside lang="tr" translate="no"><progress id="bar" value="0" max="1"></progress><div class="soft" id="count"></div>
+<div id="ask"></div><div id="given"></div><button id="back"><b>←</b>Geri (Backspace)</button>
+<button id="lang"><b>T</b><span>Türkçeye çevir</span></button><div class="soft" id="note" role="status"></div></aside>
 </main><script>
 const QUESTIONS=[
  {name:"place",ask:"Bu işi İstanbul'dan yapabilir misin?",help:"İstanbul'daysa evet, ofis de olur. Başka yerdeyse yalnız uzaktan ve Türkiye'ye açıksa evet. EMEA ve Worldwide Türkiye'yi kapsar.",
@@ -30,7 +31,7 @@ const QUESTIONS=[
   options:[["yes","Evet"],["no","Hayır"],["unclear","İlandan anlaşılmıyor"]]}];
 const NAMES=Object.fromEntries(QUESTIONS.flatMap(q=>q.options.map(o=>[q.name+o[0],o[1]])));
 const $=id=>document.getElementById(id);let ad=null,step=0,answers={},busy=false;
-const WORDS=/\b(remote(?:ly)?|hybrid|on-?site|relocat\w*|visa|sponsorship|work permit|right to work|authori[sz]ed to work|time ?zones?|EMEA|Europe|worldwide|T[uü]rk\w*|Istanbul|\d+\s*(?:\+|-|–|to)?\s*\d*\+?\s*years?|junior|graduate|entry[- ]level|senior)\b/gi;
+const WORDS=/(?<![\wçğıöşüÇĞİÖŞÜ])(remote(?:ly)?|hybrid|on-?site|relocat\w*|visa|sponsorship|work permit|right to work|authori[sz]ed to work|time ?zones?|EMEA|Europe|worldwide|T[uü]rk\w*|Istanbul|\d+\s*(?:\+|-|–|to)?\s*\d*\+?\s*years?|junior|graduate|entry[- ]level|senior|uzaktan|hibrit|vize|çalışma izni|saat dilimi|Avrupa|dünya çapında|İstanbul|\d+\s*(?:\+|-|–|ila)?\s*\d*\+?\s*yıl|kıdemli|yeni mezun)(?![\wçğıöşüÇĞİÖŞÜ])/gi;
 function show(text){const box=$("text");box.textContent="";let last=0;
  for(const m of text.matchAll(WORDS)){box.append(text.slice(last,m.index));const e=document.createElement("mark");e.textContent=m[0];box.append(e);last=m.index+m[0].length}
  box.append(text.slice(last))}
@@ -41,7 +42,7 @@ function ask(){const q=QUESTIONS[step];$("ask").textContent="";
 async function load(turn){const r=await fetch("/label/ads"+(turn?"?turn="+turn:""));if(!r.ok)throw Error(r.status);const d=await r.json();
  $("bar").max=d.total||1;$("bar").value=d.done;$("count").textContent=d.done+" / "+d.total;ad=d.ad;step=0;answers={};
  if(!ad){$("title").textContent=d.total?"Bitti, eline sağlık!":"Önce ilanları seç: python -m radar.sample";$("where").textContent=$("meta").textContent=$("text").textContent=$("ask").textContent=$("given").textContent="";return}
- $("title").textContent=ad.title;$("where").textContent=ad.location+(ad.workplace!=="unknown"?" · "+ad.workplace:"");$("meta").textContent=ad.board;show(ad.description);scrollTo(0,0);ask();
+ $("where").textContent=ad.location+(ad.workplace!=="unknown"?" · "+ad.workplace:"");$("meta").textContent=ad.board;scrollTo(0,0);ask();render();
  if(ad.place)$("given").textContent="Eski cevabın: "+["place","field","level"].filter(n=>ad[n]).map(n=>NAMES[n+ad[n]]).join(" · ")}
 async function answer(value){if(busy||!ad)return;answers[QUESTIONS[step].name]=value;
  if(step<2&&value!=="other"){step++;ask();return}
@@ -49,7 +50,24 @@ async function answer(value){if(busy||!ad)return;answers[QUESTIONS[step].name]=v
  catch(e){$("given").textContent="Kaydedilemedi, tekrar dene ("+e.message+")"}finally{busy=false}}
 function back(){if(busy)return;if(step>0){step--;delete answers[QUESTIONS[step].name];ask()}else{const t=ad?ad.turn-1:$("bar").max;if(t>0)load(t)}}
 $("back").onclick=back;
-addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==="Backspace"){e.preventDefault();back()}
+// Translation runs inside Chrome (Translator API). The text never leaves the computer.
+let turkish=false,translator=null;try{turkish=localStorage.lang==="tr"}catch{}
+const isTurkish=text=>(text.match(/[ğışİ]/g)||[]).length>text.length/100;
+async function getTranslator(){if(translator)return translator;
+ translator=await Translator.create({sourceLanguage:"en",targetLanguage:"tr",monitor:m=>m.addEventListener("downloadprogress",e=>{$("note").textContent="Çeviri paketi iniyor: %"+Math.round(e.loaded*100)})});return translator}
+async function render(){const mine=ad;$("lang").lastChild.textContent=turkish?"İngilizce aslını göster":"Türkçeye çevir";$("note").textContent="";
+ $("title").textContent=ad.title;show(ad.description);
+ if(!turkish||isTurkish(ad.description))return;
+ if(!("Translator" in self)){$("note").textContent="Bu tarayıcıda yerleşik çeviri yok. Güncel Chrome kullan ya da sayfaya sağ tıklayıp çeviriyi seç.";return}
+ $("note").textContent="Çevriliyor…";
+ try{const t=await getTranslator();if(!mine.tr){const lines=[];const title=await t.translate(mine.title);
+   for(const line of mine.description.split("\n")){if(ad!==mine||!turkish)return;lines.push(line.trim()?await t.translate(line):line)}
+   mine.tr={title,text:lines.join("\n")}}
+  if(ad!==mine||!turkish)return;$("title").textContent=mine.tr.title;show(mine.tr.text);$("note").textContent="Otomatik çeviri. Yer ve deneyim şartından emin değilsen aslına bak."}
+ catch(e){turkish=false;$("lang").lastChild.textContent="Türkçeye çevir";if(ad===mine)$("note").textContent="Çevrilemedi ("+e.name+"). Düğmeye tekrar bas."}}
+function toggle(){if(!ad)return;turkish=!turkish;try{localStorage.lang=turkish?"tr":"en"}catch{}render()}
+$("lang").onclick=toggle;
+addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==="Backspace"){e.preventDefault();back()}else if(e.key.toLowerCase()==="t")toggle()
  else if(ad&&/^[1-9]$/.test(e.key)){const o=QUESTIONS[step].options[e.key-1];if(o)answer(o[0])}});
 load().catch(()=>{$("title").textContent="Servise ulaşılamadı"});
 </script></body></html>

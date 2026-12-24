@@ -55,3 +55,29 @@ LEFT JOIN viewed v ON v.job_id = j.id;
 -- One spelling for searching: 'İstanbul', 'Istanbul' and 'istanbul' become the same.
 CREATE OR REPLACE FUNCTION plain(value text) RETURNS text LANGUAGE sql IMMUTABLE AS
 $$ SELECT lower(translate(value, 'İIıÜüÖöÇçŞşĞğ', 'iiiuuooccssgg')) $$;
+
+-- The ads chosen for labelling. Chosen once and never changed: see sample.py.
+CREATE TABLE IF NOT EXISTS sample (
+    job_id  bigint PRIMARY KEY REFERENCES jobs,
+    stratum text NOT NULL CHECK (stratum IN ('likely', 'possible', 'unlikely')),
+    split   text NOT NULL CHECK (split IN ('dev', 'test')),
+    turn    integer NOT NULL UNIQUE,    -- the order in which they are shown
+    title   text NOT NULL,              -- kept as shown: the company may change the ad later
+    location text NOT NULL,
+    workplace text NOT NULL,
+    description text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS strata (
+    stratum text PRIMARY KEY,
+    ads     integer NOT NULL            -- how many there were, to weigh the sample back to all ads
+);
+
+CREATE TABLE IF NOT EXISTS labels (
+    job_id      bigint PRIMARY KEY REFERENCES sample,
+    place       text NOT NULL CHECK (place IN ('yes', 'no', 'unclear')),
+    field       text NOT NULL CHECK (field IN ('data_ai', 'backend', 'game', 'qa', 'other')),
+    level       text CHECK (level IN ('yes', 'no', 'unclear')),
+    labelled_at timestamptz NOT NULL DEFAULT now(),
+    CHECK (field = 'other' OR level IS NOT NULL)
+);

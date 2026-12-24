@@ -1,16 +1,16 @@
 """The ads over HTTP:  uvicorn radar.api:app"""
-from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from psycopg.rows import dict_row
 from pydantic import BaseModel
 
+from .database import Database
 from .db import connect, create_tables
+from .label import router as label_router
 from .models import Workplace
 
 
@@ -21,17 +21,8 @@ async def prepare(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Remote job radar", version="0.3.0", lifespan=prepare)
-
-
-def database() -> Iterator[psycopg.Connection]:
-    """One connection for each request, closed at the end also when something fails."""
-    with connect() as conn:
-        conn.row_factory = dict_row
-        yield conn
-
-
-Database = Annotated[psycopg.Connection, Depends(database)]
+app = FastAPI(title="Remote job radar", version="0.5.0", lifespan=prepare)
+app.include_router(label_router)
 
 
 class JobSummary(BaseModel):
