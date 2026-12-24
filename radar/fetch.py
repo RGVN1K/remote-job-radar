@@ -31,3 +31,14 @@ def get_json(url: str, *, tries: int = 3, wait: float = 2.0) -> Any:
         if attempt < tries:
             time.sleep(wait * 2 ** (attempt - 1))
     raise FetchError(problem)
+
+
+def get_status(url: str) -> int | None:
+    """Only the status code. None: no answer, so we know nothing."""
+    try:
+        with urlopen(Request(url, headers=HEADERS), timeout=30) as answer:
+            return answer.status
+    except HTTPError as error:
+        return error.code
+    except (URLError, TimeoutError, ConnectionError, HTTPException):
+        return None
