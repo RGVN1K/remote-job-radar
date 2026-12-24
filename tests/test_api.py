@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.rows import dict_row
 
-from radar import api
+from radar import api, database
 from radar.store import store_run
 from test_store import run
 
@@ -19,7 +19,7 @@ def client(conn):
                    published_at=published and f"{published}T00:00:00+00:00")
     store_run(conn, report, jobs)
     conn.row_factory = dict_row
-    api.app.dependency_overrides[api.database] = lambda: conn
+    api.app.dependency_overrides[database.database] = lambda: conn
     yield TestClient(api.app)  # without "with": the start-up step would touch the real database
     api.app.dependency_overrides.clear()
 
@@ -87,5 +87,5 @@ def test_health(client):
 def test_no_database_is_503_not_a_crash(monkeypatch):
     def down():
         raise psycopg.OperationalError("down")
-    monkeypatch.setattr(api, "connect", down)
+    monkeypatch.setattr(database, "connect", down)
     assert TestClient(api.app).get("/jobs").status_code == 503
