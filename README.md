@@ -1,5 +1,7 @@
 # Remote job radar
 
+[![tests](https://github.com/RGVN1K/remote-job-radar/actions/workflows/tests.yml/badge.svg)](https://github.com/RGVN1K/remote-job-radar/actions/workflows/tests.yml)
+
 Finds remote and hybrid jobs that can really be done from Turkey.
 
 "Remote" on a job board often means "remote inside one country", and some sites also mark hybrid jobs as remote. This project collects ads from the public job boards of companies, stores them, and works out who can really apply.
@@ -11,29 +13,41 @@ Finds remote and hybrid jobs that can really be done from Turkey.
 | 1. Collect ads from Lever, Greenhouse and Ashby into one shape | done |
 | 2. PostgreSQL: history, new, missing and closed ads | done |
 | 3. REST API | done |
-| 4. Docker and automatic tests | next |
-| 5. Rules for "can I apply from Turkey?", measured on ads labelled by hand | |
+| 4. Docker and automatic tests | done |
+| 5. Rules for "can I apply from Turkey?", measured on ads labelled by hand | next |
 | 6. The same question for a language model, on the same ads | |
 | 7. Similar jobs with embeddings | |
 | 8. A small web page | |
 
 ## Run
 
-Python 3.12 or newer, and Docker for the database.
+You need Docker.
 
 ```
-pip install -r requirements.txt
-docker compose up -d --wait
+docker compose up -d --build --wait
+docker compose run --rm api python -m radar.daily
+```
+
+The second command collects today's ads, stores them and checks the missing ones. Then open http://127.0.0.1:8000/docs, or ask directly. Unviewed junior ads for Turkey:
+
+`http://127.0.0.1:8000/jobs?title=junior&title=graduate&place=turkiye&place=istanbul`
+
+| Request | |
+|---|---|
+| `GET /jobs` | filter by title, place, way of working, status and first day seen |
+| `GET /jobs/{id}` | one ad with its full text |
+| `PUT` / `DELETE /jobs/{id}/viewed` | step back from the list, or return to it |
+| `GET /health` | does it work, and how old are the ads |
+
+### Development
+
+Python 3.12 or newer. The tests use a real PostgreSQL, each in a schema of its own.
+
+```
+pip install -r requirements-dev.txt
+docker compose up -d --wait db
 python -m pytest
-
-python -m radar.collect    # today's ads -> data/
-python -m radar.store      # data/ -> PostgreSQL
-python -m radar.check      # is a missing ad really closed?
-python -m radar.report
-uvicorn radar.api:app       # then open http://127.0.0.1:8000/docs
 ```
-
-Example: open, unviewed junior ads in Turkey: `/jobs?title=junior&title=graduate&place=turkiye&place=istanbul`
 
 Companies are listed in `companies.csv`. Ad texts belong to the companies, so they stay on your computer and are not published here.
 
@@ -43,3 +57,8 @@ Companies are listed in `companies.csv`. Ad texts belong to the companies, so th
 - **No answer is not an empty list.** When a site fails, or one of its ads can't be read, nobody on that board is marked missing.
 - **A run is stored completely or not at all.** Loading the same file twice changes nothing.
 - **Unknown stays unknown.** Greenhouse has no field for remote or hybrid, so nothing is guessed at this stage.
+- **On GitHub, tests may not be skipped.** Without a database the SQL tests are skipped on a laptop, but fail there. Otherwise a broken setup would look green.
+
+## Limits
+
+There is no login, so the ports are only open to your own computer. Every request opens its own database connection, which is fine for one user.

@@ -1,5 +1,3 @@
 fastapi>=0.115
-httpx2
 psycopg[binary]>=3.2
-pytest>=8.0
 uvicorn>=0.30

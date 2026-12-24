@@ -1,3 +1,4 @@
+import os
 import uuid
 
 import psycopg
@@ -12,6 +13,8 @@ def conn():
     try:
         connection = connect()
     except psycopg.OperationalError:
+        if os.environ.get("CI"):  # on GitHub a skipped test would look like a passed one
+            raise
         pytest.skip("no database: docker compose up -d")
     name = sql.Identifier(f"test_{uuid.uuid4().hex[:8]}")  # a corner of its own, real data is never touched
     connection.execute(sql.SQL("CREATE SCHEMA {}").format(name))

@@ -5,7 +5,7 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from radar import collect, fetch
+from radar import collect, daily, fetch
 from radar.collect import collect_board, read_companies, save
 from radar.fetch import FetchError, get_json
 from test_sources import GREENHOUSE
@@ -104,3 +104,15 @@ def test_companies_file(tmp_path):
     file.write_text("source,board\nlinkedin,a\n", encoding="utf-8")
     with pytest.raises(ValueError, match="linkedin"):
         read_companies(file)
+
+
+def test_a_failed_collection_stops_the_day(monkeypatch):
+    done = []
+
+    def nothing_collected():
+        raise SystemExit("nothing")
+    monkeypatch.setattr(daily.collect, "main", nothing_collected)
+    monkeypatch.setattr(daily.store, "main", lambda: done.append("store"))
+    with pytest.raises(SystemExit):
+        daily.main()
+    assert done == []
